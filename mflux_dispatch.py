@@ -47,6 +47,8 @@ Flux1Controlnet = _imp("mflux.models.flux.variants.controlnet.flux_controlnet", 
 Flux1InContextFill = _imp("mflux.models.flux.variants.in_context.flux_in_context_fill", "Flux1InContextFill")
 Flux2Klein = _imp("mflux.models.flux2.variants.txt2img.flux2_klein", "Flux2Klein")
 Flux2KleinEdit = _imp("mflux.models.flux2.variants.edit.flux2_klein_edit", "Flux2KleinEdit")
+Flux3Klein = _imp("mflux.models.flux3.variants.txt2img.flux3_klein", "Flux3Klein")
+Flux3KleinEdit = _imp("mflux.models.flux3.variants.edit.flux3_klein_edit", "Flux3KleinEdit")
 QwenImage = _imp("mflux.models.qwen.variants.txt2img.qwen_image", "QwenImage")
 QwenImageEdit = _imp("mflux.models.qwen.variants.edit.qwen_image_edit", "QwenImageEdit")
 ZImage = _imp("mflux.models.z_image.variants.z_image", "ZImage")
@@ -152,7 +154,7 @@ NON_SAMPLER_ALIASES = {"qwen-image-layered", "qwen-layered"}
 
 # Base txt2img families the sampler drives end-to-end (seed/prompt, optional img2img).
 BASE_FAMILIES = {"flux", "qwen", "qwen21", "z-image", "ideogram4", "fibo", "ernie", "flux2", "krea2", "boogu",
-                 "mage-flow", "ming", "lens"}
+                 "mage-flow", "ming", "lens", "flux3"}
 
 # Variant/edit families the sampler drives via the typed MfluxImage feeder (primary +
 # optional mask + optional depth/control map + multi-image). catvton and the in-context
@@ -170,6 +172,8 @@ WIRED_VARIANT_FAMILIES = {
     # Qwen-Image-2.1 instruction edit (image_paths + optional mask_image) and its Union ControlNet
     # (controlnet_image_path).
     "qwen21-edit", "qwen21-controlnet",
+    # FLUX 3 Image Klein edit: one to ten references on image_paths, like flux2-edit.
+    "flux3-edit",
 }
 # Edit/variant aliases that are valid models but not present in ui.MODEL_CHOICES.
 # (krea-2-depth / krea2-depth come from ALIAS_DISPATCH and already surface in the dropdown.)
@@ -189,6 +193,8 @@ if ZImageTurboControlnet is not None:
     DROPDOWN_EXTRA.append("z-image-controlnet")
 if QwenImage21Edit is not None:
     DROPDOWN_EXTRA.append("qwen-image-2.1-edit")
+if Flux3KleinEdit is not None:
+    DROPDOWN_EXTRA += ["flux3-klein-edit", "flux3-klein-base-edit"]
 
 # Families whose image roles are all optional in generate_image but that still need at least
 # one image source at run time (krea2-depth: DepthPro needs a photo, unless a depth map is given).
@@ -201,6 +207,20 @@ _QWEN21 = re.compile(r"qwen.*(?:2\.1|(?<![0-9])21(?![0-9]))")
 def _is_qwen21(name: str) -> bool:
     # qwen-image-2.1, qwen-2.1-turbo, qwen-image-21, qwen-image-turbo-21; never 2512 or Edit-2511.
     return bool(_QWEN21.search(name))
+
+
+_FLUX3 = re.compile(r"flux[-_.]?3(?![0-9])")
+
+
+def _is_flux3(name: str) -> bool:
+    # flux3, flux3-klein-base, black-forest-labs/flux-3-image-klein. FLUX 3 is also a "klein", so it
+    # has to be caught before the FLUX.2 rule below, which matches any "klein".
+    return bool(_FLUX3.search(name))
+
+
+def _flux3_config_name(name: str) -> str:
+    # The edit has no registry alias of its own: it runs on the distilled or Base config.
+    return "flux3-image-klein-base" if "base" in name else "flux3-image-klein"
 
 
 def pick_base_class(model: str, base_model: str = ""):
@@ -223,6 +243,12 @@ def pick_base_class(model: str, base_model: str = ""):
         return MingImage, "ming"
     if LensImage is not None and ("lens" in m or "lens" in b):
         return LensImage, "lens"
+    if (Flux3Klein is not None or Flux3KleinEdit is not None) and (_is_flux3(m) or _is_flux3(b)):
+        if "edit" in m and Flux3KleinEdit is not None:
+            return Flux3KleinEdit, "flux3-edit"
+        if Flux3Klein is not None:
+            return Flux3Klein, "flux3"
+        return Flux3KleinEdit, "flux3-edit"
     # Upstream's Krea 2 depth ControlNet ("krea-2-controlnet-depth") before plain Krea 2.
     if Krea2Controlnet is not None and ("krea-2" in m or "krea2" in m) and "controlnet" in m:
         return Krea2Controlnet, "krea2-depth"
@@ -307,6 +333,11 @@ def resolve_config_and_path(model: str, base_model: str = "", model_path: str = 
         # is not a registry alias, and from_name would invent a config named after it.
         cfg = ModelConfig.from_name("qwen-image-2.1")
         return cls, family, cfg, None
+    if Flux3KleinEdit is not None and cls is Flux3KleinEdit:
+        # "flux3-klein-edit" is not a registry alias; the edit runs on the distilled or Base config,
+        # picked by "base" in the model or base_model name. An explicit model_path still wins.
+        cfg = ModelConfig.from_name(_flux3_config_name(model.lower() + " " + (base_model or "").lower()))
+        return cls, family, cfg, (model_path or None)
     if cls is Krea2Depth:
         # krea2-depth is not a ModelConfig alias (from_name would fail); it always runs on the
         # base Krea 2 config, same as the CLI. The depth-control checkpoint arrives via controlnet_path.

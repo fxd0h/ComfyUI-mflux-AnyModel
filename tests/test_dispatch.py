@@ -120,7 +120,23 @@ if D.QwenImage21Edit is not None:
 if D.Krea2Controlnet is not None and D.Krea2Depth is None:
     ok(D.pick_model_class("krea-2-depth")[0] is D.Krea2Controlnet, "saved workflows' krea-2-depth reaches upstream's ControlNet")
     ok(not D.requires_controlnet_path(D.Krea2Controlnet), "upstream ControlNet downloads its checkpoint by default")
-print("3d. upstream families (Qwen 2.1, Ming, Lens, Z-Image/Krea 2 ControlNets) dispatch to their own classes OK")
+# FLUX 3 Image Klein is also a "klein": it must not fall into the FLUX.2 rule, which matches any "klein".
+if D.Flux3Klein is not None:
+    for alias in ("flux3", "flux3-klein", "flux3-image-klein", "black-forest-labs/flux-3-image-klein"):
+        cls3, fam3 = D.pick_model_class(alias)
+        ok(cls3 is D.Flux3Klein and fam3 == "flux3", f"{alias} must dispatch to Flux3Klein, got {cls3.__name__}/{fam3}")
+    _, _, cfg_b, _ = D.resolve_config_and_path("flux3-klein-base")
+    ok(cfg_b.supports_guidance, "flux3-klein-base resolves to the Base config (guidance)")
+    ok(D.pick_model_class("/local/ckpt", "flux3-klein-base")[1] == "flux3", "a local FLUX 3 checkpoint routes by base_model")
+    ok(D.pick_model_class("flux2-klein-4b")[1] == "flux2", "FLUX.2 Klein stays on Flux2Klein")
+if D.Flux3KleinEdit is not None:
+    for alias, base in (("flux3-klein-edit", False), ("flux3-klein-base-edit", True)):
+        cls_e, fam_e, cfg_e, path_e = D.resolve_config_and_path(alias)
+        ok(cls_e is D.Flux3KleinEdit and fam_e == "flux3-edit" and path_e is None,
+           f"{alias} must dispatch to Flux3KleinEdit on a builtin config")
+        ok(bool(cfg_e.supports_guidance) is base, f"{alias} runs on the {'Base' if base else 'distilled'} config")
+    ok("flux3-klein-edit" in D.DROPDOWN_EXTRA, "the FLUX 3 edit is offered in the dropdown")
+print("3d. upstream families (Qwen 2.1, Ming, Lens, FLUX 3, Z-Image/Krea 2 ControlNets) dispatch to their own classes OK")
 
 # ---- 3c. dev-redux base resolution (adapter-only repo needs the FLUX.1-dev base) ----
 _, fam_rdx, _, path_rdx = D.resolve_config_and_path("dev-redux")

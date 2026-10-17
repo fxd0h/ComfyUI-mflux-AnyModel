@@ -210,6 +210,13 @@ if HAS_QWEN21:
 else:
     check("2.1 classes degrade to no preview on a runtime without them",
           P.resolve_latent_creator("qwen", named("QwenImage21")) is None)
+try:
+    import mflux.models.flux3  # noqa: F401
+    check("FLUX 3 uses its own latent creator, not FLUX.1's",
+          P.resolve_latent_creator("flux3").__name__ == "Flux3LatentCreator"
+          and P.resolve_latent_creator("flux3-edit").__name__ == "Flux3LatentCreator")
+except ImportError:
+    pass
 check("a 1.x instance still gets the family's creator",
       P.resolve_latent_creator("qwen", named("QwenImage")).__name__ == "QwenLatentCreator")
 

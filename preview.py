@@ -19,6 +19,7 @@ _LATENT_CREATORS = {
     "krea2": ("mflux.models.krea2.latent_creator.krea2_latent_creator", "Krea2LatentCreator"),
     "ideogram4": ("mflux.models.ideogram4.latent_creator.ideogram4_latent_creator", "Ideogram4LatentCreator"),
     "flux2": ("mflux.models.flux2.latent_creator.flux2_latent_creator", "Flux2LatentCreator"),
+    "flux3": ("mflux.models.flux3.latent_creator.flux3_latent_creator", "Flux3LatentCreator"),
     "qwen": ("mflux.models.qwen.latent_creator.qwen_latent_creator", "QwenLatentCreator"),
     # Qwen-Image-2.1 has its own VAE and packing; the longer prefix wins over "qwen".
     "qwen21": ("mflux.models.qwen21.latent_creator.qwen_image21_latent_creator", "QwenImage21LatentCreator"),

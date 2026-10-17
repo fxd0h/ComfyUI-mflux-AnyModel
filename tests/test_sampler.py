@@ -150,8 +150,9 @@ ok("dev-fill" in mc and "dev-kontext" in mc and "qwen-image-edit" in mc, "wired 
 ok("dev-fill-catvton" not in mc and "dev-controlnet-upscaler" not in mc, "unwired variants excluded")
 ok(not any(s in mc for s in D.SEEDVR2_ALIASES), "seedvr2 excluded")
 ok("none" in QUANTIZE_CHOICES and "8" in QUANTIZE_CHOICES, "quantize choices")
-if D.Krea2Depth is not None:
-    ok("krea-2-depth" in mc, "krea2-depth (controlnet) must be in the dropdown now that controlnet_path is wired")
+# krea-2-depth reaches the fork's Krea2Depth, or upstream's Krea2Controlnet from mflux 0.23.0 on.
+if D.Krea2Depth is not None or D.Krea2Controlnet is not None:
+    ok("krea-2-depth" in mc, "krea2-depth (controlnet) must be in the dropdown when a depth ControlNet class exists")
 else:
     ok("krea-2-depth" not in mc, "krea2-depth must degrade out of the dropdown on a runtime without the class")
 print("9. dropdown (base + wired variants) OK")
