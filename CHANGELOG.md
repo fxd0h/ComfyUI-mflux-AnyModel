@@ -5,6 +5,13 @@ based on Keep a Changelog.
 
 ## Unreleased
 
+- The models added in mflux 0.24 and 0.25 dispatch to their own classes: Anima, MOSS-Image, Iris,
+  SenseNova, DreamLite (and its edit), FIBO 2 (and its edit) and Ideogram 4.6 (and its edit). Before,
+  the first five fell back to FLUX.1, FIBO 2 loaded as FIBO and Ideogram 4.6 as Ideogram 4.
+  `dreamlite-edit`, `dreamlite-mobile-edit` and `ideogram-4.6-edit` are new dropdown entries; the
+  edits run on the base config, `fibo2-edit-turbo` on its own.
+- `qwen-image-2-1` and `qwen-image-2-1-turbo` (dashed) reach Qwen-Image-2.1 instead of Qwen-Image.
+- SenseNova never gets a negative prompt: mflux raises on one.
 - The loader takes `bake_lora` (default on, as before). Off, mflux applies the full LoRA update
   instead of merging it into the weights, where bf16 rounding drops part of a small delta.
   From @TracyMcgrady256 in #8.
