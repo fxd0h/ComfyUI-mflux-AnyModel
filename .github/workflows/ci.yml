@@ -19,7 +19,7 @@ jobs:
       - name: Install mflux-CV fork
         # The fork's distribution is named `mflux-cv` (it still imports as `mflux`), so the
         # PEP 508 name in the direct reference has to be mflux-cv, not mflux.
-        # Frozen before Pillow 13, which removed a private name it imports.
+        # It imports PIL._typing at runtime, and Pillow 13's can't be imported outside a type checker.
         run: pip install "mflux-cv @ git+https://github.com/HowDidTheCatGetSoFat/mflux-cv.git@main" "pillow<13"
       - name: Dispatch + capability self-tests
         run: python tests/test_dispatch.py

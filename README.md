@@ -63,12 +63,13 @@ Mage Flow and Qwen-Image-Layered; everything else in this README runs on upstrea
 
 ```
 ComfyUI/.venv/bin/pip uninstall -y mflux
-ComfyUI/.venv/bin/pip install "mflux-cv>=0.18.25"
+ComfyUI/.venv/bin/pip install "mflux-cv>=0.18.25" "pillow<13"
 ```
 
 The uninstall matters. Both distributions provide the same `mflux` import package, pip reports no
 conflict when both are present, and they overwrite each other's files. Keep exactly one installed,
-and reverse the two commands to go back to upstream.
+and reverse the two commands to go back to upstream. mflux-CV is frozen and fails to import with
+Pillow 13, hence the pin.
 
 ## Nodes
 
