@@ -10,7 +10,7 @@ jobs:
   selftests:
     name: self-tests (mflux-CV, frozen)
     # Apple Silicon runner: mflux/MLX require arm64 macOS.
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,7 +33,7 @@ jobs:
   # This is the primary runtime since 0.9.1, so it runs every self-test, not just the import.
   selftests-upstream:
     name: self-tests (stock mflux from PyPI)
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
