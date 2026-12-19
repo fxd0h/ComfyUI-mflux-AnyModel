@@ -3,8 +3,24 @@
 All notable changes to this project are documented here. The format is loosely
 based on Keep a Changelog.
 
-## Unreleased
+## 0.11.0
 
+Tested on upstream mflux 0.25.0 with ComfyUI 0.49.2 and torch 2.14.1.
+
+Run end to end through ComfyUI: Anima, MOSS-Image, Iris, Ideogram 4.6 and its edit. SenseNova,
+DreamLite and FIBO 2 only have dispatch and signature checks, their weights weren't run.
+
+- mflux-CV is no longer supported or tested; the node targets upstream mflux. The examples that only
+  ran on it are gone (stacked ControlNets, Mage Flow).
+- The Krea 2 depth example no longer needs a local checkpoint path, mflux downloads it.
+- FLUX 3 Image Klein dispatches to its own classes instead of FLUX.2 Klein's.
+- The models added in mflux 0.24 and 0.25 dispatch to their own classes: Anima, MOSS-Image, Iris,
+  SenseNova, DreamLite (and its edit), FIBO 2 (and its edit) and Ideogram 4.6 (and its edit). Before,
+  the first five fell back to FLUX.1, FIBO 2 loaded as FIBO and Ideogram 4.6 as Ideogram 4.
+  `dreamlite-edit`, `dreamlite-mobile-edit` and `ideogram-4.6-edit` are new dropdown entries; the
+  edits run on the base config, `fibo2-edit-turbo` on its own.
+- `qwen-image-2-1` and `qwen-image-2-1-turbo` (dashed) reach Qwen-Image-2.1 instead of Qwen-Image.
+- SenseNova never gets a negative prompt: mflux raises on one.
 - The loader takes `bake_lora` (default on, as before). Off, mflux applies the full LoRA update
   instead of merging it into the weights, where bf16 rounding drops part of a small delta.
   From @TracyMcgrady256 in #8.

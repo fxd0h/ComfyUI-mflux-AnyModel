@@ -120,7 +120,57 @@ if D.QwenImage21Edit is not None:
 if D.Krea2Controlnet is not None and D.Krea2Depth is None:
     ok(D.pick_model_class("krea-2-depth")[0] is D.Krea2Controlnet, "saved workflows' krea-2-depth reaches upstream's ControlNet")
     ok(not D.requires_controlnet_path(D.Krea2Controlnet), "upstream ControlNet downloads its checkpoint by default")
-print("3d. upstream families (Qwen 2.1, Ming, Lens, Z-Image/Krea 2 ControlNets) dispatch to their own classes OK")
+# FLUX 3 Image Klein is also a "klein": it must not fall into the FLUX.2 rule, which matches any "klein".
+if D.Flux3Klein is not None:
+    for alias in ("flux3", "flux3-klein", "flux3-image-klein", "black-forest-labs/flux-3-image-klein"):
+        cls3, fam3 = D.pick_model_class(alias)
+        ok(cls3 is D.Flux3Klein and fam3 == "flux3", f"{alias} must dispatch to Flux3Klein, got {cls3.__name__}/{fam3}")
+    _, _, cfg_b, _ = D.resolve_config_and_path("flux3-klein-base")
+    ok(cfg_b.supports_guidance, "flux3-klein-base resolves to the Base config (guidance)")
+    ok(D.pick_model_class("/local/ckpt", "flux3-klein-base")[1] == "flux3", "a local FLUX 3 checkpoint routes by base_model")
+    ok(D.pick_model_class("flux2-klein-4b")[1] == "flux2", "FLUX.2 Klein stays on Flux2Klein")
+if D.Flux3KleinEdit is not None:
+    for alias, base in (("flux3-klein-edit", False), ("flux3-klein-base-edit", True)):
+        cls_e, fam_e, cfg_e, path_e = D.resolve_config_and_path(alias)
+        ok(cls_e is D.Flux3KleinEdit and fam_e == "flux3-edit" and path_e is None,
+           f"{alias} must dispatch to Flux3KleinEdit on a builtin config")
+        ok(bool(cfg_e.supports_guidance) is base, f"{alias} runs on the {'Base' if base else 'distilled'} config")
+    ok("flux3-klein-edit" in D.DROPDOWN_EXTRA, "the FLUX 3 edit is offered in the dropdown")
+
+# mflux 0.24 / 0.25 families: each has its own class, none may fall through to Flux1 or an older sibling.
+_NEW = [
+    ("Anima", ("anima", "anima-turbo", "anima-base", "anima-aesthetic"), "anima"),
+    ("MOSSImage", ("moss-image", "moss", "moss-image-base"), "moss"),
+    ("Iris", ("iris", "iris-3b", "iris-3b-base"), "iris"),
+    ("SenseNova", ("sensenova", "sensenova-u1.5-8b-mot"), "sensenova"),
+    ("DreamLite", ("dreamlite", "dreamlite-mobile"), "dreamlite"),
+    ("DreamLiteEdit", ("dreamlite-edit", "dreamlite-mobile-edit"), "dreamlite-edit"),
+    ("Fibo2", ("fibo2", "fibo-2.0-dev", "fibo-2-0-dev"), "fibo2"),
+    ("Fibo2Edit", ("fibo2-edit", "fibo2-edit-turbo", "fibo-2.0-edit-turbo"), "fibo2-edit"),
+    ("Ideogram46", ("ideogram-4.6", "ideogram4.6-dev", "ideogram-4.6-dev"), "ideogram46"),
+    ("Ideogram46Edit", ("ideogram-4.6-edit",), "ideogram46-edit"),
+]
+for cls_name, aliases, fam in _NEW:
+    want = getattr(D, cls_name)
+    if want is None:
+        continue
+    for alias in aliases:
+        got, got_fam = D.pick_model_class(alias)
+        ok(got is want and got_fam == fam, f"{alias} must dispatch to {cls_name}/{fam}, got {got.__name__}/{got_fam}")
+for old, cls_name in (("fibo", "FIBO"), ("fibo-edit", "FIBOEdit"), ("ideogram-4-fp8", "Ideogram4"), ("ideogram", "Ideogram4")):
+    ok(D.pick_model_class(old)[0] is getattr(D, cls_name), f"{old} must stay on {cls_name}")
+if D.QwenImage21 is not None:
+    for alias in ("qwen-image-2-1", "qwen-image-2-1-turbo"):
+        ok(D.pick_model_class(alias)[0] is D.QwenImage21, f"{alias} (dashed 2-1) must dispatch to QwenImage21")
+    ok(D.pick_model_class("qwen-image-edit-2511")[0] is not D.QwenImage21, "edit-2511 is not Qwen-Image 2.1")
+if D.Fibo2Edit is not None:
+    ok(D.resolve_config_and_path("fibo2-edit")[2].model_name == "briaai/Fibo-2.0-dev", "fibo2-edit runs on the dev config")
+    ok(D.resolve_config_and_path("fibo2-edit-turbo")[2].model_name == "briaai/Fibo-2.0-edit-turbo", "fibo2-edit-turbo on its own")
+if D.DreamLiteEdit is not None:
+    ok(D.resolve_config_and_path("dreamlite-mobile-edit")[2].model_name.endswith("DreamLite-mobile"), "mobile edit on the mobile config")
+if D.SenseNova is not None:
+    ok(not C.build_profile(D.SenseNova, "sensenova").supports_negative, "SenseNova raises on a negative prompt; never forward one")
+print("3d. upstream families (Qwen 2.1, Ming, Lens, FLUX 3, Z-Image/Krea 2 ControlNets) dispatch to their own classes OK")
 
 # ---- 3c. dev-redux base resolution (adapter-only repo needs the FLUX.1-dev base) ----
 _, fam_rdx, _, path_rdx = D.resolve_config_and_path("dev-redux")

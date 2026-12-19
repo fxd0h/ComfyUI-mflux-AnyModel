@@ -1,10 +1,10 @@
 # ComfyUI-mflux-AnyModel
 
-Run any [mflux](https://github.com/filipstrand/mflux) model inside ComfyUI on Apple
+Run any [mflux](https://github.com/mflux-community/mflux) model inside ComfyUI on Apple
 Silicon (MLX/Metal). A single loader and sampler pair drives every mflux model
 family — FLUX.1, FLUX.2 Klein (incl. **edit**), Qwen-Image (incl. edit), Krea 2,
-Boogu, Z-Image, Ideogram 4, FIBO, ERNIE-Image — plus their image-conditioned
-variants, through one consistent interface. Edit models that take several reference
+Boogu, Z-Image, Ideogram 4 and 4.6, FIBO, ERNIE-Image, Anima, MOSS-Image, Iris — plus
+their image-conditioned variants, through one consistent interface. Edit models that take several reference
 images (`qwen-edit`, `flux2-edit`) are driven by chaining the `mflux Image` feeder.
 
 The node is built around a **capability registry**: for the selected model it
@@ -17,7 +17,7 @@ It behaves like a native ComfyUI node while it runs: the image **streams into th
 as it denoises**, the progress bar advances, and **Cancel works mid-generation**. Two
 input nodes cover the common preprocessing so a graph stays self-contained: **mflux
 Depth Map** derives a depth map with DepthPro, and **mflux VLM** runs FIBO-vlm locally
-to turn a photo and a brief into a prompt. `example_workflows/` ships **13 openable
+to turn a photo and a brief into a prompt. `example_workflows/` ships **openable
 workflows**, one per capability, each with an in-canvas note.
 
 ## Why this exists
@@ -52,24 +52,6 @@ ComfyUI/.venv/bin/pip install "mflux>=0.18.0"
 
 Restart ComfyUI.
 
-### Running on mflux-CV instead
-
-[mflux-CV](https://github.com/HowDidTheCatGetSoFat/mflux-cv) was a community build of mflux carrying
-fixes ahead of upstream releases. It is retired: development moved to
-[mflux-community/mflux](https://github.com/mflux-community/mflux) and the fixes were merged, so
-upstream `mflux` is the recommended install. The node detects whichever one is present. The frozen
-0.18.39-CV build remains the only way to get multi-ControlNet stacking, the Krea 2 depth ControlNet,
-Mage Flow and Qwen-Image-Layered; everything else in this README runs on upstream.
-
-```
-ComfyUI/.venv/bin/pip uninstall -y mflux
-ComfyUI/.venv/bin/pip install "mflux-cv>=0.18.25"
-```
-
-The uninstall matters. Both distributions provide the same `mflux` import package, pip reports no
-conflict when both are present, and they overwrite each other's files. Keep exactly one installed,
-and reverse the two commands to go back to upstream.
-
 ## Nodes
 
 | Node | Purpose |
@@ -89,21 +71,21 @@ Text-to-image (loader + sampler, no image input):
 
 `dev`, `schnell`, `krea-dev`, `qwen`, `z-image`, `z-image-turbo`,
 `flux2-klein-4b`, `flux2-klein-9b`, `ernie-image`, `ernie-image-turbo`, `fibo`,
-`fibo-lite`, `ideogram4`, `qwen-image-2.1`, `ming-image-design`, `lens-turbo`.
+`fibo-lite`, `fibo2`, `ideogram4`, `ideogram-4.6`, `qwen-image-2.1`, `ming-image-design`,
+`lens-turbo`, `anima`, `moss-image`, `iris-3b`, `sensenova-u1.5`, `dreamlite`.
 
 Image-conditioned (loader + sampler + **mflux Image**):
 
 `dev-kontext` (instruction edit), `dev-fill` (inpaint, needs a mask),
 `dev-depth` (depth-guided, needs a depth map), `dev-redux` (image reference),
 `dev-controlnet-canny` (needs a control image), `qwen-image-edit`, `fibo-edit`,
-`flux2-klein-edit`, `krea-2-depth` (depth ControlNet, needs a `controlnet_path` on mflux-CV),
+`flux2-klein-edit`, `krea-2-depth` (depth ControlNet),
 `qwen-image-2.1-edit` (instruction edit; a connected mask is used natively, see below),
 `qwen-image-2.1-controlnet-union` (the chain's image is the control image),
-`z-image-turbo-controlnet-union-2.1`.
+`z-image-turbo-controlnet-union-2.1`, `ideogram-4.6-edit`, `fibo2-edit`, `dreamlite-edit`.
 
-On upstream mflux the Krea 2 depth ControlNet arrives in the release after 0.22.0 as
-`krea-2-controlnet-depth`. The node picks it up when it's installed, `krea-2-depth` in saved
-workflows routes to it, and `controlnet_path` becomes optional (it downloads the checkpoint).
+`krea-2-depth` needs mflux 0.23 or later and downloads its checkpoint; set `controlnet_path` only to
+use another one.
 
 Qwen-Image-2.1 edit takes the mask natively, white being the region to edit. The sampler's
 `mask_mode` keeps its meaning: `inpaint` passes the mask as is, `preserve` inverts it so white
@@ -130,7 +112,6 @@ that explains it. They default to fast, cached models where possible.
 | `05_edit_replace_object.json` | Replace a specific object ("TV -> fireplace") |
 | `06_edit_region_mask.json` | Change only one region (auto-mask + inpaint) |
 | `07_controlnet_depth.json` | Depth ControlNet, depth map generated in-graph |
-| `08_multi_controlnet.json` | Stack depth + canny ControlNets |
 | `09_redux_moodboard.json` | Redux style transfer from reference photos |
 | `10_vlm_prompt.json` | FIBO-vlm writes a prompt from a brief/photo |
 | `11_upscale.json` | SeedVR2 upscale |
@@ -150,8 +131,7 @@ The edit and depth-ControlNet models make this node a practical interior-renovat
 tool: restyle a real room photo (floors, walls, lighting, furniture) while keeping
 the room's geometry. Two paths, both in `example_workflows/`:
 
-- **Depth-locked restyle (`krea-2-depth`).** Load `krea-2-depth`, set `controlnet_path`
-  to the depth-control checkpoint, and feed the room photo on `mflux Image`. DepthPro
+- **Depth-locked restyle (`krea-2-depth`).** Load `krea-2-depth` and feed the room photo on `mflux Image`. DepthPro
   derives the depth automatically, so the render preserves the room's layout and volume
   while the prompt drives the new look. Feed a precomputed depth on `map_image` to skip
   the DepthPro step. See `interior_krea2_depth.json`.
@@ -170,14 +150,6 @@ reference; each node's `strength` weights that reference in the blend, so you ca
 this palette, 30% that". Redux generates a new image in the referenced style rather than
 restyling one specific room, so use it for direction and inspiration, and the depth path
 above when you need to keep an exact room's geometry. See `interior_redux_moodboard.json`.
-
-**Geometry lock with stacked ControlNets (FLUX.1).** Put one checkpoint per line in the
-loader's `controlnet_path` to stack several controlnets, then chain one `mflux Image` per
-net, in the same order, each carrying that net's control image and `strength`. Stacking
-`Shakker-Labs/FLUX.1-dev-ControlNet-Union-Pro-2.0` (feed it a depth map) with
-`InstantX/FLUX.1-dev-Controlnet-Canny` (feed it the photo; the canny is derived for you)
-holds a room's layout while the prompt restyles its materials. Needs mflux-CV >= 0.18.25.
-See `interior_multi_controlnet.json`.
 
 **Regional restyle (restyle only the floor, keep the windows).** `mflux Auto Mask` segments
 the room with an ADE20K model and turns a named region into a mask, so you can restyle one
@@ -212,13 +184,13 @@ catch upstream signature changes rather than drifting.
 
 ## Notes on mflux features
 
-The node is fork-agnostic: it adapts to whatever mflux is installed. The sampler's
-extra widgets — PiD decode (`pid_decode` / `pid_degrade_sigma`, upstream >= 0.18.1 or mflux-cv >= 0.18.33)
+The node adapts to whatever mflux version is installed. The sampler's
+extra widgets — PiD decode (`pid_decode` / `pid_degrade_sigma`, mflux >= 0.18.1)
 and Z-Image's `shift` / `sigma_schedule` / `mcf_max_change` — are forwarded only when
 the installed model's `generate_image` actually declares them; on any other model a
 non-default value is dropped with a note in the info output, never silently swallowed.
 The same policy applies to `negative_prompt`: families whose encoder only builds the
-negative branch at guidance > 1.0 (Z-Image, Krea 2, Mage Flow) drop it with a note when
+negative branch at guidance > 1.0 (Z-Image, Krea 2) drop it with a note when
 the effective guidance sits at or below that, matching what `mflux-capabilities`
 (mflux >= 0.18.34) reports for the CLIs.
 
@@ -233,7 +205,7 @@ No weights are downloaded; the tests only introspect the installed mflux package
 
 ## Credits
 
-- [mflux](https://github.com/filipstrand/mflux) by Filip Strand — the MLX
+- [mflux](https://github.com/mflux-community/mflux) by Filip Strand — the MLX
   implementation this node drives.
 - [ComfyUI](https://github.com/comfyanonymous/ComfyUI).
 

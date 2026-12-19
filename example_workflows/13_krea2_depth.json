@@ -21,7 +21,7 @@
    "title": "13 · Krea 2 depth",
    "properties": {},
    "widgets_values": [
-    "# 13 · Krea 2 depth ControlNet\n\nRestyles a room while holding its 3D layout, and unlike the FLUX depth path it keeps and adds\nfurniture rather than emptying the room. DepthPro derives the depth from your photo automatically,\nso no depth node is needed: wire the photo to **image** (NOT `map_image`).\n\n**Setup:** `controlnet_path` needs a LOCAL FILE, not an HF repo id. Download\n`depth-control-lora.safetensors` (862 MB) from **Patil/Krea-2-depth-controlnet** and put its path in.\n\n**Things that silently go wrong:**\n- Photo into `map_image` = garbage. That socket means \"already-computed depth map\" and always wins\n  over the photo, so DepthPro never runs to correct it.\n- `width`/`height` must match YOUR photo's aspect (landscape 1024x768). The image is resized with no\n  crop, so a square output on a landscape photo stretches the room.\n- The alias always loads Krea-2-**Turbo**: keep `guidance` at 1.0 (it is distilled for no CFG, and at\n  exactly 1.0 `negative_prompt` is inert) and `steps` at 8. Leaving both at 0 gives the same defaults.\n- `mflux Image`'s `strength` is a no-op here. Control strength lives on the loader's\n  `controlnet_strength`, and changing it evicts the cache and forces a full ~33 GB reload."
+    "# 13 · Krea 2 depth ControlNet\n\nRestyles a room while holding its 3D layout, and unlike the FLUX depth path it keeps and adds\nfurniture rather than emptying the room. DepthPro derives the depth from your photo automatically,\nso no depth node is needed: wire the photo to **image** (NOT `map_image`).\n\n**Setup:** needs mflux 0.23 or later. Leave `controlnet_path` empty and the checkpoint downloads\nby itself (862 MB).\n\n**Things that silently go wrong:**\n- Photo into `map_image` = garbage. That socket means \"already-computed depth map\" and always wins\n  over the photo, so DepthPro never runs to correct it.\n- `width`/`height` must match YOUR photo's aspect (landscape 1024x768). The image is resized with no\n  crop, so a square output on a landscape photo stretches the room.\n- The alias always loads Krea-2-**Turbo**: keep `guidance` at 1.0 (it is distilled for no CFG, and at\n  exactly 1.0 `negative_prompt` is inert) and `steps` at 8. Leaving both at 0 gives the same defaults.\n- `mflux Image`'s `strength` is a no-op here. Control strength lives on the loader's\n  `controlnet_strength`, and changing it evicts the cache and forces a full ~33 GB reload."
    ],
    "color": "#2a363b",
    "bgcolor": "#1e2a30"
@@ -106,12 +106,12 @@
     "8",
     "(none)",
     "",
-    "/absolute/path/to/depth-control-lora.safetensors",
+    "",
     1.0,
     true,
     true
    ],
-   "title": "Loader · krea-2-depth (set the path)",
+   "title": "Loader · krea-2-depth",
    "color": "#9e3f3f",
    "bgcolor": "#322"
   },

@@ -47,6 +47,8 @@ Flux1Controlnet = _imp("mflux.models.flux.variants.controlnet.flux_controlnet", 
 Flux1InContextFill = _imp("mflux.models.flux.variants.in_context.flux_in_context_fill", "Flux1InContextFill")
 Flux2Klein = _imp("mflux.models.flux2.variants.txt2img.flux2_klein", "Flux2Klein")
 Flux2KleinEdit = _imp("mflux.models.flux2.variants.edit.flux2_klein_edit", "Flux2KleinEdit")
+Flux3Klein = _imp("mflux.models.flux3.variants.txt2img.flux3_klein", "Flux3Klein")
+Flux3KleinEdit = _imp("mflux.models.flux3.variants.edit.flux3_klein_edit", "Flux3KleinEdit")
 QwenImage = _imp("mflux.models.qwen.variants.txt2img.qwen_image", "QwenImage")
 QwenImageEdit = _imp("mflux.models.qwen.variants.edit.qwen_image_edit", "QwenImageEdit")
 ZImage = _imp("mflux.models.z_image.variants.z_image", "ZImage")
@@ -66,6 +68,17 @@ MingImage = _imp("mflux.models.ming_image.variants.ming_image", "MingImage")
 LensImage = _imp("mflux.models.lens.variants.txt2img.lens_image", "LensImage")
 MageFlow = _imp("mflux.models.mage_flow.variants.txt2img.mage_flow", "MageFlow")
 MageFlowEdit = _imp("mflux.models.mage_flow.variants.edit.mage_flow_edit", "MageFlowEdit")
+# Added with mflux 0.24 / 0.25.
+Anima = _imp("mflux.models.anima.variants.txt2img.anima", "Anima")
+MOSSImage = _imp("mflux.models.moss_image.variants", "MOSSImage")
+Iris = _imp("mflux.models.iris.variants", "Iris")
+SenseNova = _imp("mflux.models.sensenova.variants", "SenseNova")
+DreamLite = _imp("mflux.models.dreamlite.variants.txt2img.dreamlite", "DreamLite")
+DreamLiteEdit = _imp("mflux.models.dreamlite.variants.edit.dreamlite_edit", "DreamLiteEdit")
+Fibo2 = _imp("mflux.models.fibo2.variants.txt2img.fibo2", "Fibo2")
+Fibo2Edit = _imp("mflux.models.fibo2.variants", "Fibo2Edit")
+Ideogram46 = _imp("mflux.models.ideogram4_6.variants.txt2img.ideogram4_6", "Ideogram46")
+Ideogram46Edit = _imp("mflux.models.ideogram4_6.variants.edit.ideogram4_6_edit", "Ideogram46Edit")
 # Z-Image Union ControlNet. Its generate_image takes `controls: list[ControlSpec]` rather than an
 # image path, so the role is special-cased (see inject_image in nodes.py). ControlType/ControlSpec
 # are imported here so the sampler can build the specs without importing mflux internals itself.
@@ -152,7 +165,8 @@ NON_SAMPLER_ALIASES = {"qwen-image-layered", "qwen-layered"}
 
 # Base txt2img families the sampler drives end-to-end (seed/prompt, optional img2img).
 BASE_FAMILIES = {"flux", "qwen", "qwen21", "z-image", "ideogram4", "fibo", "ernie", "flux2", "krea2", "boogu",
-                 "mage-flow", "ming", "lens"}
+                 "mage-flow", "ming", "lens", "flux3", "anima", "moss", "iris", "sensenova", "dreamlite", "fibo2",
+                 "ideogram46"}
 
 # Variant/edit families the sampler drives via the typed MfluxImage feeder (primary +
 # optional mask + optional depth/control map + multi-image). catvton and the in-context
@@ -170,6 +184,10 @@ WIRED_VARIANT_FAMILIES = {
     # Qwen-Image-2.1 instruction edit (image_paths + optional mask_image) and its Union ControlNet
     # (controlnet_image_path).
     "qwen21-edit", "qwen21-controlnet",
+    # FLUX 3 Image Klein edit: one to ten references on image_paths, like flux2-edit.
+    "flux3-edit",
+    # DreamLite edit takes one image_path; FIBO 2 and Ideogram 4.6 edits take image_paths.
+    "dreamlite-edit", "fibo2-edit", "ideogram46-edit",
 }
 # Edit/variant aliases that are valid models but not present in ui.MODEL_CHOICES.
 # (krea-2-depth / krea2-depth come from ALIAS_DISPATCH and already surface in the dropdown.)
@@ -189,18 +207,54 @@ if ZImageTurboControlnet is not None:
     DROPDOWN_EXTRA.append("z-image-controlnet")
 if QwenImage21Edit is not None:
     DROPDOWN_EXTRA.append("qwen-image-2.1-edit")
+if Flux3KleinEdit is not None:
+    DROPDOWN_EXTRA += ["flux3-klein-edit", "flux3-klein-base-edit"]
+if DreamLiteEdit is not None:
+    DROPDOWN_EXTRA += ["dreamlite-edit", "dreamlite-mobile-edit"]
+if Ideogram46Edit is not None:
+    DROPDOWN_EXTRA.append("ideogram-4.6-edit")
 
 # Families whose image roles are all optional in generate_image but that still need at least
 # one image source at run time (krea2-depth: DepthPro needs a photo, unless a depth map is given).
 NEEDS_ANY_IMAGE = {"krea2-depth"}
 
 
-_QWEN21 = re.compile(r"qwen.*(?:2\.1|(?<![0-9])21(?![0-9]))")
+_QWEN21 = re.compile(r"qwen.*(?:2[.-]1(?![0-9])|(?<![0-9])21(?![0-9]))")
 
 
 def _is_qwen21(name: str) -> bool:
     # qwen-image-2.1, qwen-2.1-turbo, qwen-image-21, qwen-image-turbo-21; never 2512 or Edit-2511.
     return bool(_QWEN21.search(name))
+
+
+_FLUX3 = re.compile(r"flux[-_.]?3(?![0-9])")
+
+
+def _is_flux3(name: str) -> bool:
+    # flux3, flux3-klein-base, black-forest-labs/flux-3-image-klein. FLUX 3 is also a "klein", so it
+    # has to be caught before the FLUX.2 rule below, which matches any "klein".
+    return bool(_FLUX3.search(name))
+
+
+_IDEOGRAM46 = re.compile(r"ideogram[-_.]?4[.-]?6")
+
+
+_FIBO2 = re.compile(r"fibo[-_.]?2(?![0-9])")
+
+
+def _is_fibo2(name: str) -> bool:
+    # fibo2, fibo-2.0-dev, fibo-2-edit-turbo, briaai/FIBO-2.0; never fibo / fibo-lite / fibo-edit.
+    return bool(_FIBO2.search(name))
+
+
+def _is_ideogram46(name: str) -> bool:
+    # ideogram-4.6-dev, ideogram4.6, a local "Ideogram-4.6-dev" checkpoint; never ideogram-4-fp8.
+    return bool(_IDEOGRAM46.search(name))
+
+
+def _flux3_config_name(name: str) -> str:
+    # The edit has no registry alias of its own: it runs on the distilled or Base config.
+    return "flux3-image-klein-base" if "base" in name else "flux3-image-klein"
 
 
 def pick_base_class(model: str, base_model: str = ""):
@@ -211,6 +265,34 @@ def pick_base_class(model: str, base_model: str = ""):
     m, b = model.lower(), (base_model or "").lower()
     if ErnieImage is not None and "ernie" in m:
         return ErnieImage, "ernie"
+    # Families added in mflux 0.24 / 0.25. Each has its own architecture, so each must be caught here
+    # rather than fall through to Flux1 (or, for FIBO 2 and Ideogram 4.6, into their older siblings).
+    if Anima is not None and ("anima" in m or "anima" in b):
+        return Anima, "anima"
+    if MOSSImage is not None and ("moss" in m or "moss" in b):
+        return MOSSImage, "moss"
+    if Iris is not None and ("iris" in m or "iris" in b):
+        return Iris, "iris"
+    if SenseNova is not None and ("sensenova" in m or "sensenova" in b):
+        return SenseNova, "sensenova"
+    if (DreamLite is not None or DreamLiteEdit is not None) and ("dreamlite" in m or "dreamlite" in b):
+        if "edit" in m and DreamLiteEdit is not None:
+            return DreamLiteEdit, "dreamlite-edit"
+        if DreamLite is not None:
+            return DreamLite, "dreamlite"
+        return DreamLiteEdit, "dreamlite-edit"
+    if (Fibo2 is not None or Fibo2Edit is not None) and (_is_fibo2(m) or _is_fibo2(b)):
+        if "edit" in m and Fibo2Edit is not None:
+            return Fibo2Edit, "fibo2-edit"
+        if Fibo2 is not None:
+            return Fibo2, "fibo2"
+        return Fibo2Edit, "fibo2-edit"
+    if (Ideogram46 is not None or Ideogram46Edit is not None) and (_is_ideogram46(m) or _is_ideogram46(b)):
+        if "edit" in m and Ideogram46Edit is not None:
+            return Ideogram46Edit, "ideogram46-edit"
+        if Ideogram46 is not None:
+            return Ideogram46, "ideogram46"
+        return Ideogram46Edit, "ideogram46-edit"
     # Qwen-Image-2.1 is its own architecture, so it must not fall into the Qwen-Image ladder below.
     # A local checkpoint names it through base_model.
     if QwenImage21 is not None and (_is_qwen21(m) or _is_qwen21(b)):
@@ -223,6 +305,12 @@ def pick_base_class(model: str, base_model: str = ""):
         return MingImage, "ming"
     if LensImage is not None and ("lens" in m or "lens" in b):
         return LensImage, "lens"
+    if (Flux3Klein is not None or Flux3KleinEdit is not None) and (_is_flux3(m) or _is_flux3(b)):
+        if "edit" in m and Flux3KleinEdit is not None:
+            return Flux3KleinEdit, "flux3-edit"
+        if Flux3Klein is not None:
+            return Flux3Klein, "flux3"
+        return Flux3KleinEdit, "flux3-edit"
     # Upstream's Krea 2 depth ControlNet ("krea-2-controlnet-depth") before plain Krea 2.
     if Krea2Controlnet is not None and ("krea-2" in m or "krea2" in m) and "controlnet" in m:
         return Krea2Controlnet, "krea2-depth"
@@ -307,6 +395,24 @@ def resolve_config_and_path(model: str, base_model: str = "", model_path: str = 
         # is not a registry alias, and from_name would invent a config named after it.
         cfg = ModelConfig.from_name("qwen-image-2.1")
         return cls, family, cfg, None
+    if DreamLiteEdit is not None and cls is DreamLiteEdit:
+        # The edit has no registry alias: it runs on the DreamLite base or mobile config.
+        cfg = ModelConfig.from_name("dreamlite-mobile" if "mobile" in model.lower() else "dreamlite")
+        return cls, family, cfg, (model_path or None)
+    if Ideogram46Edit is not None and cls is Ideogram46Edit:
+        # Same: the edit runs on the Ideogram 4.6 dev config.
+        cfg = ModelConfig.from_name("ideogram-4.6-dev")
+        return cls, family, cfg, (model_path or None)
+    if Fibo2Edit is not None and cls is Fibo2Edit:
+        # The edit runs on the Edit Turbo config when the name says turbo, else on the dev config (the
+        # CLI's default). from_name cannot decide this: it invents a config for an unknown name.
+        cfg = ModelConfig.from_name("fibo2-edit-turbo" if "turbo" in model.lower() else "fibo2")
+        return cls, family, cfg, (model_path or None)
+    if Flux3KleinEdit is not None and cls is Flux3KleinEdit:
+        # "flux3-klein-edit" is not a registry alias; the edit runs on the distilled or Base config,
+        # picked by "base" in the model or base_model name. An explicit model_path still wins.
+        cfg = ModelConfig.from_name(_flux3_config_name(model.lower() + " " + (base_model or "").lower()))
+        return cls, family, cfg, (model_path or None)
     if cls is Krea2Depth:
         # krea2-depth is not a ModelConfig alias (from_name would fail); it always runs on the
         # base Krea 2 config, same as the CLI. The depth-control checkpoint arrives via controlnet_path.
