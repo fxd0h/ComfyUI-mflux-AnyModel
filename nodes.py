@@ -534,7 +534,7 @@ class MfluxModelLoader:
                 "base_model": (["(none)"] + list(MODEL_CHOICES), {"default": "(none)"}),
                 "model_path": ("STRING", {"default": "", "tooltip": "HF org/model or local path; overrides 'model' as the load target."}),
                 "lora": ("MFLUX_LORA",),
-                "controlnet_path": ("STRING", {"multiline": True, "default": "", "tooltip": "ControlNet checkpoint: a local path or an HF repo. REQUIRED for krea-2-depth (the depth-control checkpoint). On flux-controlnet you can STACK several by putting ONE PER LINE (e.g. a depth net and a canny net); then chain one MfluxImage per controlnet, in the same order, each with its own strength."}),
+                "controlnet_path": ("STRING", {"multiline": True, "default": "", "tooltip": "ControlNet checkpoint: a local path or an HF repo. Empty uses the model's default checkpoint, krea-2-depth included."}),
                 "controlnet_strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.05, "tooltip": "Krea-2-depth only: scales the control deltas merged into the base weights at load time. (flux-controlnet takes a strength per controlnet from the MfluxImage chain instead.)"}),
                 "keep_loaded": ("BOOLEAN", {"default": True}),
                 "free_comfy_first": ("BOOLEAN", {"default": True}),

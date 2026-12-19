@@ -270,11 +270,6 @@ locks the 3D geometry.
 2. **steps 24.** FLUX.1-dev needs ~24; with 8 the
    ControlNet can't lock the structure.
 
-*Optional, to also lock existing objects: add a 2nd
-line in controlnet_path with InstantX Canny and a 2nd
-mflux Image (your photo, strength ~0.3). It pins edges
-but barely restyles and can add artifacts.*
-
 Needs FLUX.1-dev (~31G) + Union-Pro-2.0 (~4G).""", size=(COLW, 520), title="Guide · Path A")
 ldA = w.add("MfluxModelLoader", place(C, 260), {
     "model": "dev-controlnet-canny", "quantize": "8",

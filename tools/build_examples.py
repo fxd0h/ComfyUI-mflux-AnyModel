@@ -207,28 +207,6 @@ Good for a strict viewpoint; note it does not keep/add furniture (use example 04
     save(w, "07_controlnet_depth.json", "dev + Union-Pro depth")
 
 
-def ex_multi_controlnet():
-    w = WF()
-    w.note((20, 20), """# 08 · Multi-ControlNet (stack depth + canny)
-
-Stack TWO controlnets and sum their guidance. **One checkpoint per line** in `controlnet_path`
-(depth first, canny second) and one **mflux Image** per net, chained in the SAME order, each with its
-own strength. Canny is derived from the photo automatically (by the checkpoint name).""", (1200, 210), title="08 · Multi-ControlNet")
-    img = w.add("LoadImage", col(0), {"image": "room.png"}, "Your room", color=(BLUE, "#233"), size=[340, 300])
-    dm = w.add("MfluxDepthMap", col(1), {}, "Depth map", color=(GREEN, "#232"), size=[340, 130])
-    ld = w.add("MfluxModelLoader", col(2), {"model": "dev-controlnet-canny", "quantize": "8",
-              "controlnet_path": "Shakker-Labs/FLUX.1-dev-ControlNet-Union-Pro-2.0\nInstantX/FLUX.1-dev-Controlnet-Canny"},
-              "Loader · depth + canny", color=(RED, "#322"), size=[340, 280])
-    mi1 = w.add("MfluxImage", col(3), {"strength": 0.65}, "CN#1 ← depth (0.65)", color=(RED, "#322"), size=[340, 120])
-    mi2 = w.add("MfluxImage", (NX0 + 3 * DX, NY + 200), {"strength": 0.35}, "CN#2 ← photo→canny (0.35)", color=(RED, "#322"), size=[340, 130])
-    s = w.add("MfluxModelSampler", col(4), {"prompt": "a warm modern living room, walnut floor, cream walls, framed art",
-              "params_mode": "override", "seed": 11, "steps": 24, "guidance": 3.5, "width": 1024, "height": 768}, "Sampler", color=(RED, "#322"), size=[340, 440])
-    pv = w.add("PreviewImage", col(5), {}, "Result", color=(GREY, "#222"), size=[340, 300])
-    w.link(img, 0, dm, "image"); w.link(dm, 0, mi1, "image"); w.link(mi1, 0, mi2, "image_in"); w.link(img, 0, mi2, "image")
-    w.link(ld, 0, s, "model"); w.link(mi2, 0, s, "mflux_image"); w.link(s, 0, pv, "images")
-    save(w, "08_multi_controlnet.json", "depth + canny stack")
-
-
 def ex_redux():
     w = WF()
     w.note((20, 20), """# 09 · Mood board (Redux style transfer)
@@ -306,8 +284,8 @@ Restyles a room while holding its 3D layout, and unlike the FLUX depth path it k
 furniture rather than emptying the room. DepthPro derives the depth from your photo automatically,
 so no depth node is needed: wire the photo to **image** (NOT `map_image`).
 
-**Setup:** `controlnet_path` needs a LOCAL FILE, not an HF repo id. Download
-`depth-control-lora.safetensors` (862 MB) from **Patil/Krea-2-depth-controlnet** and put its path in.
+**Setup:** needs mflux 0.23 or later. Leave `controlnet_path` empty and the checkpoint downloads
+by itself (862 MB).
 
 **Things that silently go wrong:**
 - Photo into `map_image` = garbage. That socket means "already-computed depth map" and always wins
@@ -322,9 +300,9 @@ so no depth node is needed: wire the photo to **image** (NOT `map_image`).
     img = w.add("LoadImage", (NX0 + 0*DX, 400), {"image": "room.png"}, "Your room", color=(BLUE, "#233"), size=[340, 300])
     ld = w.add("MfluxModelLoader", (NX0 + 1*DX, 400), {
         "model": "krea-2-depth", "quantize": "8",
-        "controlnet_path": "/absolute/path/to/depth-control-lora.safetensors",
+        "controlnet_path": "",
         "controlnet_strength": 1.0,
-    }, "Loader · krea-2-depth (set the path)", color=(RED, "#322"), size=[340, 280])
+    }, "Loader · krea-2-depth", color=(RED, "#322"), size=[340, 280])
     mi = w.add("MfluxImage", (NX0 + 2*DX, 400), {}, "Photo -> image (not map_image)", color=(RED, "#322"), size=[340, 130])
     s = w.add("MfluxModelSampler", (NX0 + 3*DX, 400), {"prompt": "a warm modern living room, dark walnut floor, cream walls, soft daylight, photorealistic interior",
               "seed": 42, "steps": 8, "guidance": 1.0, "width": 1024, "height": 768}, "Sampler · 8 steps, guidance 1.0", color=(RED, "#322"), size=[340, 440])
@@ -335,7 +313,7 @@ so no depth node is needed: wire the photo to **image** (NOT `map_image`).
 
 print("Building example library ->", OUTDIR)
 for fn in (ex_txt2img, ex_img2img, ex_lora, ex_edit_restyle, ex_replace_object, ex_region_mask,
-           ex_controlnet_depth, ex_multi_controlnet, ex_redux, ex_vlm, ex_upscale, ex_qwen_edit,
+           ex_controlnet_depth, ex_redux, ex_vlm, ex_upscale, ex_qwen_edit,
            ex_krea2_depth):
     fn()
 print("done.")

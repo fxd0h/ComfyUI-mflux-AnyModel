@@ -6,10 +6,6 @@ authors = [{ name = "Mariano Abad" }]
 license = { text = "MIT" }
 readme = "README.md"
 requires-python = ">=3.10"
-# Baseline is upstream mflux (mflux-community). The retired mflux-cv build, frozen at
-# 0.18.39-CV, is only needed for multi-ControlNet stacking, the Krea 2 depth ControlNet,
-# Mage Flow and Qwen-Image-Layered. Both ship the same `mflux` import package, so this
-# cannot be expressed as an alternative dependency; see the README for the swap.
 dependencies = ["mflux>=0.18.0"]
 
 [project.urls]

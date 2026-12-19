@@ -10,6 +10,9 @@ Tested on upstream mflux 0.25.0 with ComfyUI 0.49.2 and torch 2.14.1.
 Run end to end through ComfyUI: Anima, MOSS-Image, Iris, Ideogram 4.6 and its edit. SenseNova,
 DreamLite and FIBO 2 only have dispatch and signature checks, their weights weren't run.
 
+- mflux-CV is no longer supported or tested; the node targets upstream mflux. The examples that only
+  ran on it are gone (stacked ControlNets, Mage Flow).
+- The Krea 2 depth example no longer needs a local checkpoint path, mflux downloads it.
 - FLUX 3 Image Klein dispatches to its own classes instead of FLUX.2 Klein's.
 - The models added in mflux 0.24 and 0.25 dispatch to their own classes: Anima, MOSS-Image, Iris,
   SenseNova, DreamLite (and its edit), FIBO 2 (and its edit) and Ideogram 4.6 (and its edit). Before,
