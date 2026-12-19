@@ -3,8 +3,14 @@
 All notable changes to this project are documented here. The format is loosely
 based on Keep a Changelog.
 
-## Unreleased
+## 0.11.0
 
+Tested on upstream mflux 0.25.0 with ComfyUI 0.49.2 and torch 2.14.1.
+
+Run end to end through ComfyUI: Anima, MOSS-Image, Iris, Ideogram 4.6 and its edit. SenseNova,
+DreamLite and FIBO 2 only have dispatch and signature checks, their weights weren't run.
+
+- FLUX 3 Image Klein dispatches to its own classes instead of FLUX.2 Klein's.
 - The models added in mflux 0.24 and 0.25 dispatch to their own classes: Anima, MOSS-Image, Iris,
   SenseNova, DreamLite (and its edit), FIBO 2 (and its edit) and Ideogram 4.6 (and its edit). Before,
   the first five fell back to FLUX.1, FIBO 2 loaded as FIBO and Ideogram 4.6 as Ideogram 4.

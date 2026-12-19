@@ -3,8 +3,8 @@
 Run any [mflux](https://github.com/filipstrand/mflux) model inside ComfyUI on Apple
 Silicon (MLX/Metal). A single loader and sampler pair drives every mflux model
 family — FLUX.1, FLUX.2 Klein (incl. **edit**), Qwen-Image (incl. edit), Krea 2,
-Boogu, Z-Image, Ideogram 4, FIBO, ERNIE-Image — plus their image-conditioned
-variants, through one consistent interface. Edit models that take several reference
+Boogu, Z-Image, Ideogram 4 and 4.6, FIBO, ERNIE-Image, Anima, MOSS-Image, Iris — plus
+their image-conditioned variants, through one consistent interface. Edit models that take several reference
 images (`qwen-edit`, `flux2-edit`) are driven by chaining the `mflux Image` feeder.
 
 The node is built around a **capability registry**: for the selected model it
@@ -89,7 +89,8 @@ Text-to-image (loader + sampler, no image input):
 
 `dev`, `schnell`, `krea-dev`, `qwen`, `z-image`, `z-image-turbo`,
 `flux2-klein-4b`, `flux2-klein-9b`, `ernie-image`, `ernie-image-turbo`, `fibo`,
-`fibo-lite`, `ideogram4`, `qwen-image-2.1`, `ming-image-design`, `lens-turbo`.
+`fibo-lite`, `fibo2`, `ideogram4`, `ideogram-4.6`, `qwen-image-2.1`, `ming-image-design`,
+`lens-turbo`, `anima`, `moss-image`, `iris-3b`, `sensenova-u1.5`, `dreamlite`.
 
 Image-conditioned (loader + sampler + **mflux Image**):
 
@@ -99,7 +100,7 @@ Image-conditioned (loader + sampler + **mflux Image**):
 `flux2-klein-edit`, `krea-2-depth` (depth ControlNet, needs a `controlnet_path` on mflux-CV),
 `qwen-image-2.1-edit` (instruction edit; a connected mask is used natively, see below),
 `qwen-image-2.1-controlnet-union` (the chain's image is the control image),
-`z-image-turbo-controlnet-union-2.1`.
+`z-image-turbo-controlnet-union-2.1`, `ideogram-4.6-edit`, `fibo2-edit`, `dreamlite-edit`.
 
 On upstream mflux the Krea 2 depth ControlNet arrives in the release after 0.22.0 as
 `krea-2-controlnet-depth`. The node picks it up when it's installed, `krea-2-depth` in saved
