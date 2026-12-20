@@ -2,4 +2,7 @@
 # also keeps the localhost object_info calls in tools/ out of the shipped zip.
 tools/
 tests/
+.github/
+# The registry scanner reads code quoted in the changelog as code the node runs.
+CHANGELOG.md
 node.zip

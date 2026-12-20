@@ -36,7 +36,7 @@ edge cases fail loudly and clearly rather than producing a wrong image.
 
 - Apple Silicon (M1–M5). MLX and Metal only; there is no CUDA path.
 - ComfyUI.
-- `mflux >= 0.18.0` (installed automatically as a dependency).
+- `mflux >= 0.19.0` (installed automatically as a dependency).
 
 ## Installation
 
@@ -47,7 +47,7 @@ Manual:
 ```
 cd ComfyUI/custom_nodes
 git clone https://github.com/fxd0h/ComfyUI-mflux-AnyModel
-ComfyUI/.venv/bin/pip install "mflux>=0.18.0"
+ComfyUI/.venv/bin/pip install "mflux>=0.19.0"
 ```
 
 Restart ComfyUI.
