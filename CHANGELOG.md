@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. The format is loosely
 based on Keep a Changelog.
 
+## 0.11.1
+
+- Needs mflux 0.19.0 or later. The node no longer evaluates Qwen's VAE constants at import: mflux
+  0.19.0 fixed that itself (mflux-community/mflux#478), and the registry scanner took the `mx.eval`
+  call for Python's `eval`.
+- The published package leaves out the changelog and the CI files.
+
 ## 0.11.0
 
 Tested on upstream mflux 0.25.0 with ComfyUI 0.49.2 and torch 2.14.1.
