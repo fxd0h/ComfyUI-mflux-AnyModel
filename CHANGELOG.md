@@ -13,6 +13,13 @@ based on Keep a Changelog.
   not only `~/.cache/huggingface/hub`, so models in a relocated cache stop showing as missing.
 - A saved workflow validates whether or not its model name carries the `⬇` mark. Before, a
   model downloaded after saving (or a moved cache) changed the label and failed validation.
+- The loader takes `low_ram` (default on). It registers mflux's `MemorySaver` for that
+  generate call: a 1 GB MLX cache cap, the text encoder dropped after encoding, and the
+  transformer dropped before the VAE decode when `keep_loaded` is off and there is at most
+  one reference image. `keep_loaded` off also drops the module and clears the MLX cache
+  after the image is decoded, and a second sampler on the same loader loads it again. The
+  cache cap and the tiling config MemorySaver sets are put back after the run, so turning
+  `low_ram` off takes effect on the next run.
 
 ## 0.11.1
 
