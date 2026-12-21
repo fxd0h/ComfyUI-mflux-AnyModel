@@ -13,6 +13,7 @@ Nodes:
                       control map + strength) -> MFLUX_IMAGE.
   MfluxUpscale      — SeedVR2 one-step upscaler (its own model).
 """
+import functools
 import glob
 import json
 import os
@@ -52,6 +53,15 @@ except Exception:
     folder_paths = None
 
 
+def _memory_policy():
+    """Import memory_policy both as a package (ComfyUI) and as a loose module (the self-tests)."""
+    try:
+        from . import memory_policy
+    except ImportError:
+        import memory_policy
+    return memory_policy
+
+
 def _lora_files():
     """LoRA filenames ComfyUI knows about (from the configured loras dirs)."""
     if folder_paths is None:
@@ -74,7 +84,62 @@ QUANTIZE_CHOICES = ["none"] + [str(q) for q in sorted(ui.QUANTIZE_CHOICES)]
 
 
 NEEDS_DL = " ⬇"           # marks a dropdown model not present in the local HF cache
-_HF_CACHE = os.path.expanduser("~/.cache/huggingface/hub")
+NO_LOCAL = "(none)"
+LOCAL_FOLDER = "mflux"      # ComfyUI model folder type for local mflux model folders
+
+if folder_paths is not None:
+    # models/mflux by default. An "mflux:" entry in extra_model_paths.yaml is loaded before
+    # custom nodes import, and this appends to it rather than replacing it.
+    try:
+        folder_paths.add_model_folder_path(LOCAL_FOLDER, os.path.join(folder_paths.models_dir, LOCAL_FOLDER))
+    except Exception:
+        pass
+
+
+def _hf_hub_cache():
+    """The HuggingFace hub cache mflux downloads into, resolved as huggingface_hub does:
+    HF_HUB_CACHE, then HUGGINGFACE_HUB_CACHE, then HF_HOME/hub, then
+    XDG_CACHE_HOME/huggingface/hub, then ~/.cache/huggingface/hub. Read per call, so the
+    mark follows the environment ComfyUI was started with."""
+    env = os.environ
+    for var in ("HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE"):
+        if env.get(var):
+            return os.path.expanduser(env[var])
+    if env.get("HF_HOME"):
+        return os.path.join(os.path.expanduser(env["HF_HOME"]), "hub")
+    xdg = os.path.expanduser(env.get("XDG_CACHE_HOME") or "~/.cache")
+    return os.path.join(xdg, "huggingface", "hub")
+
+
+def _local_roots():
+    if folder_paths is None:
+        return []
+    try:
+        return folder_paths.get_folder_paths(LOCAL_FOLDER)
+    except Exception:
+        return []
+
+
+def _has_weights(folder):
+    return bool(glob.glob(os.path.join(folder, "**", "*.safetensors"), recursive=True)
+                or glob.glob(os.path.join(folder, "**", "*.gguf"), recursive=True))
+
+
+def local_models(roots=None):
+    """{name: path} for each model folder in ComfyUI's 'mflux' model paths: an immediate
+    subfolder (or a symlink to one) that holds .safetensors or .gguf weights. A name found
+    under two roots resolves to the first, matching ComfyUI's folder order."""
+    found = {}
+    for root in _local_roots() if roots is None else roots:
+        try:
+            names = sorted(os.listdir(root))
+        except OSError:
+            continue
+        for name in names:
+            path = os.path.join(root, name)
+            if name not in found and not name.startswith(".") and os.path.isdir(path) and _has_weights(path):
+                found[name] = path
+    return found
 
 
 def _repo_cached(repo):
@@ -83,13 +148,9 @@ def _repo_cached(repo):
     a fetch when selected)."""
     if not repo or "/" not in str(repo):
         return False
-    base = os.path.join(_HF_CACHE, "models--" + str(repo).replace("/", "--"))
+    base = os.path.join(_hf_hub_cache(), "models--" + str(repo).replace("/", "--"))
     snaps = os.path.join(base, "snapshots")
-    if not os.path.isdir(snaps):
-        return False
-    has_weights = bool(glob.glob(os.path.join(snaps, "**", "*.safetensors"), recursive=True)
-                       or glob.glob(os.path.join(snaps, "**", "*.gguf"), recursive=True))
-    if not has_weights:
+    if not os.path.isdir(snaps) or not _has_weights(snaps):
         return False
     if glob.glob(os.path.join(base, "blobs", "*.incomplete")):  # partial download
         return False
@@ -109,25 +170,32 @@ def strip_mark(name):
     return name[:-len(NEEDS_DL)] if name.endswith(NEEDS_DL) else name
 
 
-def model_choices():
-    """Curated dropdown of the models the sampler can drive (base txt2img + the
-    wired image-conditioned variants; seedvr2/diptych excluded). Locally-downloaded
-    models are listed first with clean names; models not in the HF cache come after,
-    marked with NEEDS_DL so you can see they would trigger a download (gated repos a
-    403). The mark is a best-effort hint and is stripped before loading."""
+def sampler_aliases():
+    """The aliases the sampler can drive (base txt2img + the wired image-conditioned
+    variants; seedvr2/diptych excluded), in dropdown order, without the download mark."""
     allowed = D.BASE_FAMILIES | D.WIRED_VARIANT_FAMILIES
-    seen, have, need = set(), [], []
+    seen, out = set(), []
     for k in list(MODEL_CHOICES) + list(D.ALIAS_DISPATCH) + list(D.DROPDOWN_EXTRA):
         if k in seen or k in D.SEEDVR2_ALIASES or k in D.NON_SAMPLER_ALIASES:
             continue
         seen.add(k)
         try:
             _, fam = D.pick_model_class(k)
-            if fam not in allowed:
-                continue
-            (have if _is_downloaded(k) else need).append(k)
+            if fam in allowed:
+                out.append(k)
         except Exception:
             pass
+    return out
+
+
+def model_choices():
+    """Curated dropdown of sampler_aliases(). Locally-downloaded models are listed first
+    with clean names; models not in the HF cache come after, marked with NEEDS_DL so you
+    can see they would trigger a download (gated repos a 403). The mark is a best-effort
+    hint and is stripped before loading."""
+    have, need = [], []
+    for k in sampler_aliases():
+        (have if _is_downloaded(k) else need).append(k)
     return have + [k + NEEDS_DL for k in need]
 
 
@@ -144,6 +212,11 @@ class MfluxModelHandle:
     cache_key: tuple
     free_comfy_first: bool = True
     lora_note: str = ""
+    keep_loaded: bool = True
+    low_ram: bool = True
+    # Rebuilds the module after a keep_loaded-off release. Two samplers fed by one loader share
+    # this handle; the second one finds instance None and reloads instead of failing.
+    reload: object = None
 
     def __repr__(self) -> str:
         # Deliberately shallow. When a node raises, ComfyUI formats every input with str() to build
@@ -539,6 +612,10 @@ class MfluxModelLoader:
                 "keep_loaded": ("BOOLEAN", {"default": True}),
                 "free_comfy_first": ("BOOLEAN", {"default": True}),
                 "bake_lora": ("BOOLEAN", {"default": True, "tooltip": "Merge LoRA deltas into the base weights (faster). Turn off to apply the full update: in bf16, baking keeps only the part of each delta larger than the weights' rounding step (mflux warns how much)."}),
+                # Last, so workflows saved before it existed keep their widget values in place.
+                "local_model": ([NO_LOCAL] + list(local_models()), {"default": NO_LOCAL, "tooltip": "A model folder from ComfyUI's 'mflux' model paths: models/mflux, plus any 'mflux:' entry in extra_model_paths.yaml. Overrides model_path. 'model' still picks the architecture, so set it to the model the folder holds."}),
+                # After local_model, so saved graphs keep their widgets_values positions.
+                "low_ram": ("BOOLEAN", {"default": True, "tooltip": "Cap the MLX cache at 1 GB for this run (mflux --low-ram). With keep_loaded off, the text encoder is dropped after encoding and the transformer before the VAE decode. Leave this on for a 4-bit pack; off keeps the old unbounded cache."}),
             },
         }
 
@@ -547,10 +624,35 @@ class MfluxModelLoader:
     FUNCTION = "load"
     CATEGORY = "MLX/mflux/loaders"
 
+    @classmethod
+    def VALIDATE_INPUTS(cls, model):
+        # Accept an alias with or without the download mark: the mark tracks the cache, so a
+        # saved workflow's label would otherwise stop validating once a model is downloaded.
+        # A model wired in through a link arrives here as None; load() gets the real value.
+        if model is None:
+            return True
+        if strip_mark(model) in sampler_aliases():
+            return True
+        return f"Unknown model '{model}'. Pick one from the dropdown; a repo or local path goes in model_path or local_model."
+
+    @classmethod
+    def IS_CHANGED(cls, keep_loaded=True, **_inputs):
+        # keep_loaded off: the sampler releases the model after each image, so the handle ComfyUI
+        # cached from the last run is empty. NaN never equals itself, so the loader runs again
+        # instead of handing the sampler that empty handle (a second queue of the same graph
+        # otherwise failed with "'NoneType' object has no attribute ...").
+        return float("nan") if not keep_loaded else ""
+
     def load(self, model, quantize, base_model="(none)", model_path="",
              lora=None, controlnet_path="", controlnet_strength=1.0,
-             keep_loaded=True, free_comfy_first=True, bake_lora=True):
+             keep_loaded=True, free_comfy_first=True, bake_lora=True, local_model=NO_LOCAL,
+             low_ram=True):
         model = strip_mark(model)          # drop the dropdown "needs download" mark
+        if local_model and local_model != NO_LOCAL:
+            folder = local_models().get(local_model)
+            if folder is None:
+                raise ValueError(f"local_model '{local_model}' is no longer in the mflux model folders.")
+            model_path = folder
         base = "" if base_model in ("(none)", "") else base_model
         q = None if quantize == "none" else int(quantize)
         lp = [p for p, s in lora] if lora else None
@@ -579,52 +681,68 @@ class MfluxModelLoader:
         cache_key = (family, path or model, q, tuple(lp or ()), tuple(ls or ()), base,
                      tuple(cn_paths), float(controlnet_strength), bool(bake_lora))
 
-        lora_note = ""
-        if keep_loaded and _CACHE["key"] == cache_key:
-            instance = _CACHE["model"]
-        else:
-            if free_comfy_first:
-                _free_comfy()
-            try:
-                instance = D.build_model(
-                    cls, quantize=q, model_config=cfg, model_path=path,
-                    lora_paths=lp, lora_scales=ls, bake_lora=bool(bake_lora),
-                    controlnet_paths=cn_paths, controlnet_path=cn_paths[0] if cn_paths else None,
-                    controlnet_strength=float(controlnet_strength),
-                )
-            except Exception as e:
-                blob = (type(e).__name__ + " " + str(e)).lower()
-                if "no lora layers were applied" in blob and lp:
-                    # LoRA built for another architecture -> load WITHOUT it and keep going,
-                    # so switching models with a LoRA attached never hard-crashes.
-                    names = ", ".join(os.path.basename(p) for p in lp)
-                    lora_note = (f"[mflux] LoRA [{names}] is incompatible with '{model}' (built for a "
-                                 f"different architecture) — loaded WITHOUT it. Use a LoRA made for '{model}'.")
-                    print(lora_note)
-                    instance = D.build_model(
-                        cls, quantize=q, model_config=cfg, model_path=path,
-                        lora_paths=None, lora_scales=None, bake_lora=True,
-                        controlnet_paths=cn_paths, controlnet_path=cn_paths[0] if cn_paths else None,
-                        controlnet_strength=float(controlnet_strength),
-                    )
-                elif any(t in blob for t in ("gated", "restricted", "403", "401")):
-                    raise RuntimeError(
-                        f"'{model}' is gated or not downloaded: mflux tried to fetch it from "
-                        f"HuggingFace and was denied. Request access on its HF page and set "
-                        f"HF_TOKEN, or pick a model shown without the '{NEEDS_DL.strip()}' mark."
-                    ) from e
-                else:
-                    raise
-            _CACHE["key"] = cache_key if keep_loaded else None
-            _CACHE["model"] = instance if keep_loaded else None
+        load_args = (cls, cfg, path, q, lp, ls, cn_paths, controlnet_strength, bake_lora,
+                     keep_loaded, free_comfy_first, cache_key, model)
+        instance, lora_note = _load_instance(*load_args)
 
         profile = C.build_profile(cls, family, cfg)
         handle = MfluxModelHandle(
             instance=instance, family=family, model_config=cfg, alias=model,
             profile=profile, cache_key=cache_key, free_comfy_first=free_comfy_first,
-            lora_note=lora_note,
+            lora_note=lora_note, keep_loaded=bool(keep_loaded), low_ram=bool(low_ram),
+            reload=functools.partial(_load_instance, *load_args),
         )
         return (handle,)
+
+
+def _load_instance(cls, cfg, path, q, lp, ls, cn_paths, controlnet_strength, bake_lora,
+                   keep_loaded, free_comfy_first, cache_key, model):
+    """Return (instance, lora_note): the cached module, or a fresh build."""
+    lora_note = ""
+    if keep_loaded and _CACHE["key"] == cache_key:
+        return _CACHE["model"], lora_note
+    if free_comfy_first:
+        _free_comfy()
+    try:
+        instance = D.build_model(
+            cls, quantize=q, model_config=cfg, model_path=path,
+            lora_paths=lp, lora_scales=ls, bake_lora=bool(bake_lora),
+            controlnet_paths=cn_paths, controlnet_path=cn_paths[0] if cn_paths else None,
+            controlnet_strength=float(controlnet_strength),
+        )
+    except Exception as e:
+        blob = (type(e).__name__ + " " + str(e)).lower()
+        if "no lora layers were applied" in blob and lp:
+            # LoRA built for another architecture -> load WITHOUT it and keep going,
+            # so switching models with a LoRA attached never hard-crashes.
+            names = ", ".join(os.path.basename(p) for p in lp)
+            lora_note = (f"[mflux] LoRA [{names}] is incompatible with '{model}' (built for a "
+                         f"different architecture) — loaded WITHOUT it. Use a LoRA made for '{model}'.")
+            print(lora_note)
+            instance = D.build_model(
+                cls, quantize=q, model_config=cfg, model_path=path,
+                lora_paths=None, lora_scales=None, bake_lora=True,
+                controlnet_paths=cn_paths, controlnet_path=cn_paths[0] if cn_paths else None,
+                controlnet_strength=float(controlnet_strength),
+            )
+        elif any(t in blob for t in ("gated", "restricted", "403", "401")):
+            raise RuntimeError(
+                f"'{model}' is gated or not downloaded: mflux tried to fetch it from "
+                f"HuggingFace and was denied. Request access on its HF page and set "
+                f"HF_TOKEN, or pick a model shown without the '{NEEDS_DL.strip()}' mark."
+            ) from e
+        else:
+            raise
+    _CACHE["key"] = cache_key if keep_loaded else None
+    _CACHE["model"] = instance if keep_loaded else None
+    return instance, lora_note
+
+
+def _ensure_instance(handle):
+    """Reload a handle whose module was released (keep_loaded off, an earlier sampler ran)."""
+    if getattr(handle, "instance", None) is None and getattr(handle, "reload", None) is not None:
+        handle.instance, _ = handle.reload()
+    return handle
 
 
 # --------------------------------------------------------------------------- #
@@ -686,6 +804,7 @@ class MfluxModelSampler:
                  pid_decode=False, pid_degrade_sigma=0.0, shift=0.0, sigma_schedule="",
                  mcf_max_change=0.0, unique_id=None):
         handle = model
+        _ensure_instance(handle)
         prompt = _clean_caption_prompt(prompt)
         if handle.free_comfy_first:
             _free_comfy()
@@ -696,6 +815,7 @@ class MfluxModelSampler:
             payload = MfluxImagePayload(images=[image], strength=image_strength)
 
         temps = []
+        state = None
 
         def materialize(t):
             p = _image_to_temp_png(t)
@@ -739,21 +859,53 @@ class MfluxModelSampler:
             forwarded, notes = normalize_and_validate(handle.profile, params_mode, requested, image_paths)
             if forwarded.get("pid_decode") and live_preview:
                 notes.append("[mflux] pid_decode: the live preview decodes through the VAE at base resolution; the final image is PiD's 4x re-render and will differ.")
+            policy = _memory_policy()
+            n_images = len(payload.images) if payload is not None else 0
+            low_ram = bool(getattr(handle, "low_ram", True))
+            state = policy.LowRamState(handle.instance, low_ram)
+            state.__enter__()
+            saver = policy.make_saver(
+                handle.instance, low_ram,
+                bool(getattr(handle, "keep_loaded", True)), n_images,
+            )
+            callbacks = []
+            if saver is not None:
+                settings = policy.saver_settings(
+                    True, bool(getattr(handle, "keep_loaded", True)), n_images,
+                )
+                notes.append(
+                    "[mflux] low-ram: MLX cache cap 1 GB"
+                    + (", text encoder dropped after encoding" if not settings["keep_text_encoder"] else "")
+                    + (", transformer dropped before decode" if not settings["keep_transformer"] else "")
+                    + "."
+                )
+                callbacks.append(saver)
             if live_preview:
-                from .preview import ComfyLivePreview, _RegistryGuard, resolve_latent_creator
+                try:
+                    from .preview import ComfyLivePreview, resolve_latent_creator
+                except ImportError:
+                    from preview import ComfyLivePreview, resolve_latent_creator
                 lc = resolve_latent_creator(handle.family, handle.instance)
-                cb = ComfyLivePreview(handle.instance, lc, node_id=unique_id, stride=int(preview_stride))
-                with _RegistryGuard(handle.instance, cb):
-                    gen = handle.instance.generate_image(**forwarded)
-            else:
+                callbacks.append(ComfyLivePreview(
+                    handle.instance, lc, node_id=unique_id, stride=int(preview_stride),
+                ))
+            with policy.CallbackWindow(handle.instance, callbacks):
                 gen = handle.instance.generate_image(**forwarded)
         finally:
+            # Put back the process-wide cache limit and the model's tiling config, so a later run
+            # with low_ram off really runs without them.
+            if state is not None:
+                state.__exit__(None, None, None)
             for p in temps:
                 if p and os.path.exists(p):
                     try:
                         os.remove(p)
                     except Exception:
                         pass
+            # keep_loaded off: the decoded PIL already exists (or generate raised).
+            # Drop the module either way so a failed run does not keep it in memory.
+            if not bool(getattr(handle, "keep_loaded", True)):
+                _memory_policy().release_model(handle, _CACHE)
 
         if getattr(handle, "lora_note", ""):
             notes = [handle.lora_note] + notes
