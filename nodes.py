@@ -611,6 +611,9 @@ class MfluxModelLoader:
     def VALIDATE_INPUTS(cls, model):
         # Accept an alias with or without the download mark: the mark tracks the cache, so a
         # saved workflow's label would otherwise stop validating once a model is downloaded.
+        # A model wired in through a link arrives here as None; load() gets the real value.
+        if model is None:
+            return True
         if strip_mark(model) in sampler_aliases():
             return True
         return f"Unknown model '{model}'. Pick one from the dropdown; a repo or local path goes in model_path or local_model."
