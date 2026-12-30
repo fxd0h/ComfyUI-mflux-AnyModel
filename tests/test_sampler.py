@@ -347,7 +347,7 @@ ok(N.MfluxModelLoader.VALIDATE_INPUTS("schnell" + N.NEEDS_DL) is True, "a marked
 ok(isinstance(N.MfluxModelLoader.VALIDATE_INPUTS("not-a-model"), str), "an unknown alias is rejected with a message")
 ok(N.MfluxModelLoader.VALIDATE_INPUTS(None) is True, "a linked model (None at validation) is left to load")
 spec = N.MfluxModelLoader.INPUT_TYPES()["optional"]
-ok(list(spec)[-1] == "local_model" and spec["local_model"][0][0] == N.NO_LOCAL, "local_model is the last widget, (none) first")
+ok(list(spec)[-2:] == ["local_model", "low_ram"] and spec["local_model"][0][0] == N.NO_LOCAL, "local_model comes after the older widgets (low_ram is appended after it), (none) first")
 print("17. HF cache, local model folders and mark-tolerant validation OK")
 
 print(f"\nALL SELF-TESTS PASSED ({_checks} checks)")
