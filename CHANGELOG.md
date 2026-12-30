@@ -3,7 +3,12 @@
 All notable changes to this project are documented here. The format is loosely
 based on Keep a Changelog.
 
-## Unreleased
+## 0.12.0
+
+From @david00769 (#9, #10). Self-tests pass on mflux 0.25.0. Measured on Z-Image Turbo q4 at
+1024: `low_ram` on gives the same pixels at about the same speed, and leaves 1 GB of MLX cache held
+after the run instead of 10 GB.
+
 
 - The loader takes `local_model`, a dropdown of model folders in ComfyUI's new `mflux` model
   paths (`models/mflux`, or an `mflux:` entry in `extra_model_paths.yaml`). It overrides
